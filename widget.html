@@ -51,7 +51,8 @@
   }
   .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .top { display: flex; align-items: flex-start; gap: 6px; }
+  /* padding-right leaves room for the icons so long titles wrap before reaching them */
+  .top { display: flex; align-items: flex-start; gap: 6px; padding-right: 70px; }
   .titles { flex: 1; min-width: 0; padding-top: 4px; }
   h1 {
     margin: 0 0 3px; font-size: 25px; line-height: 1.12; font-weight: 800; letter-spacing: -.015em;
@@ -62,7 +63,8 @@
   .now { font-size: 12.5px; margin-top: 8px; display: flex; align-items: center; gap: 6px; min-height: 16px; }
   .now b { color: var(--fg); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
   .now span { overflow: hidden; text-overflow: ellipsis; }
-  .icons { display: flex; gap: 2px; margin: -4px -6px 0 0; }
+  /* sits below the top ~44px, where Notion shows its own hover toolbar over embeds */
+  .icons { position: absolute; top: 48px; right: 12px; z-index: 2; display: flex; gap: 2px; }
   .mini { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); transition: color .15s, background .15s; }
   .mini:hover { color: var(--fg); background: var(--hover); }
   a.mini { text-decoration: none; }
@@ -132,8 +134,10 @@
   /* ---------- responsive ---------- */
   @media (min-width: 700px) { :root { --cover: 168px; } h1 { font-size: 30px; } }
   @media (max-width: 500px) {
-    :root { --cover: 112px; }
+    :root { --cover: 124px; }
     .hero { gap: 14px; padding: 12px 12px 14px; }
+    .icons { top: 44px; right: 8px; }
+    .top { padding-right: 62px; }
     h1 { font-size: 20px; -webkit-line-clamp: 1; }
     .sub { font-size: 13px; }
     .now { display: none; }
@@ -146,9 +150,11 @@
   @media (max-width: 360px) { :root { --cover: 88px; } .tog { display: none; } }
   /* compact: like Spotify's 152px-tall embed, header only */
   @media (max-height: 250px) {
-    .list, .notice { display: none; }
-    .hero { flex: 1; }
-    :root { --cover: clamp(72px, calc(100vh - 34px), 152px); }
+    .list, .notice, .now { display: none; }
+    .hero { flex: 1; padding: 12px 14px; }
+    .bottom { padding-top: 4px; }
+    .icons { top: 44px; }
+    :root { --cover: clamp(72px, calc(100vh - 24px), 152px); }
   }
 </style>
 </head>
@@ -186,7 +192,7 @@
   <ol class="list" id="list"></ol>
 </div>
 
-<script src="js/codec.js"></script>
+<script src="js/codec.js?v=20261209b"></script>
 <script>
 (function () {
   'use strict';
