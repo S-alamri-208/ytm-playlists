@@ -9,7 +9,7 @@
 <body>
 <header class="top">
   <div class="brand"><span class="logo">▶</span> YT Music Playlist Embed</div>
-  <button class="btn ghost" id="openSettings">🔑 YouTube key</button>
+  <button class="btn ghost" id="openSettings">🔑 Keys</button>
 </header>
 
 <div class="banner" id="keyBanner" hidden>
@@ -71,10 +71,17 @@ Levitating — Dua Lipa
         <label><span>Subtitle <small>(optional)</small></span><input id="fSubtitle" maxlength="120" placeholder="e.g. Study vibes · by Saoud"></label>
         <div><span class="lbl">Cover image <small>(optional)</small></span>
           <div class="cover-row">
-            <img id="coverPreview" alt="" src="assets/cover-default.jpg">
+            <label class="cover-drop" id="coverDrop" title="Upload an image from your computer">
+              <img id="coverPreview" alt="" src="assets/cover-default.jpg">
+              <input type="file" id="coverFile" accept="image/*" hidden>
+            </label>
             <div class="cover-in">
-              <input id="fCover" type="url" placeholder="Paste an image link: https://…">
-              <small>On Pinterest or Google Images, right-click an image → <b>Copy image address</b>. Leave empty for the default cover.</small>
+              <div class="inline">
+                <button class="btn small" type="button" id="coverUpload">⬆ Upload from computer</button>
+                <button class="btn small ghost" type="button" id="coverClear">Use default</button>
+              </div>
+              <input id="fCover" type="url" placeholder="…or paste an image link: https://…">
+              <small id="coverStatus">Upload a picture (or drop it on the square), or paste an image link. Leave empty for the default cover.</small>
             </div>
           </div>
         </div>
@@ -146,7 +153,7 @@ Levitating — Dua Lipa
 
 <dialog id="settings">
   <form method="dialog" id="settingsForm">
-    <h2>YouTube Data API key</h2>
+    <h2>YouTube Data API key <small>(required)</small></h2>
     <p class="hint">Free, no billing needed. It's saved only in this browser (localStorage), never in the embed link or your repo. The widget itself needs no key.</p>
     <label><span>YouTube Data API v3 key</span>
       <input id="kYouTube" type="password" autocomplete="off" placeholder="AIza…"></label>
@@ -159,6 +166,22 @@ Levitating — Dua Lipa
         <li>Edit the key: under <i>Application restrictions</i> choose <b>Websites</b> and add <code>https://s-alamri-208.github.io/*</code>; under <i>API restrictions</i> pick YouTube Data API v3.</li>
       </ol>
       <p>The free quota covers about 100 song searches a day. Pasting a song's link uses none.</p>
+    </details>
+    <hr class="sep-line">
+    <h2>GitHub token <small>(only for uploading cover images)</small></h2>
+    <p class="hint">Uploaded covers are saved in your repo's <code>covers/</code> folder and served from your GitHub Pages site. The embed link only stores their short address, so it stays small enough for Notion.</p>
+    <label><span>Fine-grained personal access token</span>
+      <input id="kGithub" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+    <details class="howto">
+      <summary>How do I make one? (2 minutes)</summary>
+      <ol>
+        <li>Open <b>github.com/settings/personal-access-tokens/new</b>.</li>
+        <li>Give it a name (e.g. “playlist covers”) and pick an expiration.</li>
+        <li><i>Repository access</i> → <b>Only select repositories</b> → choose <b>ytm-playlists</b>.</li>
+        <li><i>Permissions → Repository permissions → Contents</i> → <b>Read and write</b>.</li>
+        <li>Click <b>Generate token</b>, copy it, and paste it here.</li>
+      </ol>
+      <p>Limiting it to this one repo means the token can't touch anything else in your account.</p>
     </details>
     <div class="actions"><button class="btn ghost" type="button" id="cancelKeys">Cancel</button><button class="btn primary" id="saveKeys" value="save">Save</button></div>
   </form>

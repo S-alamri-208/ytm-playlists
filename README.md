@@ -41,7 +41,8 @@ To change a published playlist, open **Edit a playlist you already published** i
 
 - **Ads.** Playback goes through YouTube's official embedded player, so YouTube decides whether an ad plays. This tool doesn't block ads, because that breaks YouTube's API terms. For no ads, be signed in to **YouTube Premium** in the same browser and don't block youtube.com cookies.
 - **Hidden video.** The YouTube player sits behind the card, and you control everything with the widget's buttons. YouTube's embed rules say the player should stay visible, so YouTube could limit playback in the widget someday. If an ad plays, click the **screen icon** at the top right to show the video so you can skip it, then click **×** to hide it again.
-- **Cover image.** Paste an image link in **Customize → Cover image**, for example from Pinterest via right-click → *Copy image address*. Leave it empty to get the grey music-note cover.
+- **Cover image.** In **Customize → Cover image**, click **Upload from computer** (or drop a picture on the square), or paste an image link. Leave it empty to get the grey music-note cover.
+  - Uploads are cropped to a square and saved in this repo's `covers/` folder. That needs a one-time **GitHub token**: go to github.com/settings/personal-access-tokens/new, choose *Only select repositories* → `ytm-playlists`, set *Contents* → **Read and write**, then paste it in **🔑 Keys**. GitHub Pages publishes a new cover in about a minute.
 - **Compact mode.** Make the Notion embed about 152px tall to show only the header, like Spotify's small embed.
 - **Unplayable songs.** Some uploads block embedding. The builder filters them out of searches and flags any that slip through. The widget skips them.
 - **Link length.** Each song adds about 60–70 characters to the link. For playlists of 100+ songs, the data automatically moves after the `#` in the link.
@@ -53,6 +54,7 @@ To change a published playlist, open **Edit a playlist you already published** i
 ```
 index.html      builder page
 assets/         default cover image
+covers/         your uploaded cover images (created on first upload)
 widget.html     the embeddable player
 css/builder.css builder styles
 js/builder.js   builder logic (list import, YouTube Data API matching, editor, publish)

@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
-  const LS = { youtube: 'ytpe.youtubeKey', draft: 'ytpe.draft' };
+  const LS = { youtube: 'ytpe.youtubeKey', github: 'ytpe.githubToken', draft: 'ytpe.draft' };
   // muted, Spotify-embed-like card colours (pale ones automatically get dark text)
   const SWATCHES = ['#8a6d2b', '#a4471c', '#7b3e4f', '#4f6283', '#2f4d7a', '#2f7370', '#5f7458', '#8a6a86', '#6e6e73', '#b3727f', '#c49a5a', '#e8c8d0'];
 
@@ -421,10 +421,90 @@
     document.querySelectorAll('#fPage button').forEach(b => b.classList.toggle('on', b.dataset.v === (pl.page || 'auto')));
     document.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b.dataset.c.toLowerCase() === pl.accent.toLowerCase()));
   }
+  const localCovers = {};   // uploaded cover URL -> local data URL (shown until GitHub Pages publishes the file)
   function setCoverPreview() {
     const img = $('coverPreview'), u = (pl.cover || '').trim();
     img.onerror = () => { img.onerror = null; img.src = 'assets/cover-default.jpg'; if (u) toast('That image link didn’t load, so the default cover will show'); };
-    img.src = /^https?:\/\//i.test(u) ? u : 'assets/cover-default.jpg';
+    img.src = localCovers[u] || (/^https?:\/\//i.test(u) ? u : 'assets/cover-default.jpg');
+  }
+
+  // ---------- cover upload (to the user's own repo via the GitHub API) ----------
+  function repoInfo() {
+    const m = location.hostname.match(/^([^.]+)\.github\.io$/i);
+    const repo = location.pathname.split('/').filter(Boolean)[0];
+    return m && repo && !/\.html$/i.test(repo) ? { owner: m[1], repo } : null;
+  }
+  // Centre-crop to a square and shrink, so covers load fast and stay small in the repo.
+  async function squareImage(file, size) {
+    const bmp = await createImageBitmap(file);
+    const s = Math.min(bmp.width, bmp.height), out = Math.min(size, s);
+    const c = document.createElement('canvas');
+    c.width = c.height = out;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, out, out);
+    bmp.close && bmp.close();
+    let blob = await new Promise(r => c.toBlob(r, 'image/webp', 0.86)), ext = 'webp';
+    if (!blob || blob.type !== 'image/webp') { blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88)); ext = 'jpg'; }
+    return { blob, ext, preview: c.toDataURL('image/jpeg', 0.85) };
+  }
+  function bytesToB64(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  async function uploadCover(file) {
+    const msg = (t, err) => { const el = $('coverStatus'); el.textContent = t; el.style.color = err ? 'var(--bad)' : ''; };
+    if (!file || !file.type.startsWith('image/')) { msg('That file isn’t an image.', true); return; }
+    const info = repoInfo();
+    if (!info) { msg('Uploading only works on your GitHub Pages site (…github.io/ytm-playlists).', true); return; }
+    const token = localStorage.getItem(LS.github) || '';
+    if (!token) { msg('Add a GitHub token first (🔑 Keys), so the builder can save the picture in your repo.', true); openSettings(); $('kGithub').focus(); return; }
+    const drop = $('coverDrop');
+    drop.classList.add('busy');
+    msg('Uploading…');
+    try {
+      const { blob, ext, preview } = await squareImage(file, 600);
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+      const name = [...digest.slice(0, 6)].map(b => b.toString(16).padStart(2, '0')).join('') + '.' + ext;
+      const path = 'covers/' + name;
+      const r = await fetch('https://api.github.com/repos/' + info.owner + '/' + info.repo + '/contents/' + path, {
+        method: 'PUT',
+        headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+        body: JSON.stringify({ message: 'Add playlist cover ' + name, content: bytesToB64(bytes) })
+      });
+      // 422 = this exact picture is already in the repo (same name = same content), which is fine
+      if (!r.ok && r.status !== 422) {
+        const why = r.status === 401 ? 'GitHub rejected the token. Check it in 🔑 Keys (it may have expired).'
+          : (r.status === 403 || r.status === 404) ? 'The token can’t write to this repo. Make sure it has access to ' + info.repo + ' with Contents: Read and write.'
+          : 'GitHub upload failed (' + r.status + ').';
+        throw new Error(why);
+      }
+      const url = location.origin + '/' + info.repo + '/' + path;
+      localCovers[url] = preview;
+      pl.cover = url;
+      save(); fillCustomize(); schedulePreview();
+      msg('Uploaded ✓ GitHub Pages takes about a minute to publish it. The widget shows the default cover until then.');
+      waitForPublish(url);
+    } catch (e) {
+      msg(e.message || String(e), true);
+    } finally {
+      drop.classList.remove('busy');
+    }
+  }
+  // Poll until GitHub Pages serves the new file, then refresh the live preview.
+  async function waitForPublish(url) {
+    for (let i = 0; i < 24; i++) {
+      await sleep(10000);
+      try {
+        const r = await fetch(url + '?check=' + Date.now(), { method: 'HEAD', cache: 'no-store' });
+        if (r.ok) {
+          if (pl.cover === url) { pvLast = ''; schedulePreview(); $('coverStatus').textContent = 'Cover is live ✓'; }
+          return;
+        }
+      } catch (e) { /* keep waiting */ }
+    }
   }
   function wireCustomize() {
     const sw = $('swatches');
@@ -433,6 +513,13 @@
     $('fTitle').addEventListener('input', e => { pl.title = e.target.value; save(); schedulePreview(); });
     $('fSubtitle').addEventListener('input', e => { pl.subtitle = e.target.value; save(); schedulePreview(); });
     $('fCover').addEventListener('change', e => { pl.cover = e.target.value.trim(); changed(); });
+    $('coverUpload').addEventListener('click', () => $('coverFile').click());
+    $('coverFile').addEventListener('change', e => { uploadCover(e.target.files[0]); e.target.value = ''; });
+    $('coverClear').addEventListener('click', () => { pl.cover = ''; $('coverStatus').textContent = 'Using the default cover.'; $('coverStatus').style.color = ''; changed(); });
+    const cd = $('coverDrop');
+    ['dragenter', 'dragover'].forEach(ev => cd.addEventListener(ev, e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); cd.classList.add('over'); } }));
+    ['dragleave', 'drop'].forEach(ev => cd.addEventListener(ev, () => cd.classList.remove('over')));
+    cd.addEventListener('drop', e => { e.preventDefault(); uploadCover(e.dataTransfer.files[0]); });
     $('fAccent').addEventListener('input', e => { pl.accent = e.target.value; changed(); });
     $('fRadius').addEventListener('input', e => { pl.radius = +e.target.value; changed(); });
     $('fThumbs').addEventListener('change', e => { pl.thumbs = e.target.checked; changed(); });
@@ -505,6 +592,7 @@
   // =====================================================================
   function openSettings() {
     $('kYouTube').value = keys().youtube;
+    $('kGithub').value = localStorage.getItem(LS.github) || '';
     $('settings').returnValue = '';
     $('settings').showModal();
   }
@@ -564,8 +652,9 @@
     $('settings').addEventListener('close', () => {
       if ($('settings').returnValue !== 'save') return;
       localStorage.setItem(LS.youtube, $('kYouTube').value.trim());
+      localStorage.setItem(LS.github, $('kGithub').value.trim());
       updateBanner();
-      toast('Key saved in this browser');
+      toast('Keys saved in this browser');
     });
   }
   boot();
