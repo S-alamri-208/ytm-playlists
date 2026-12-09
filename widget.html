@@ -200,6 +200,11 @@
     document.querySelector('meta[name=color-scheme]').content = cs;
     document.documentElement.style.colorScheme = cs;
     document.body.style.colorScheme = cs;
+    // Notion puts a white background behind every embed, so for Notion pages we paint the corners
+    // in Notion's own page colour instead of leaving them transparent.
+    const fill = PL.page === 'dark' ? '#191919' : PL.page === 'light' ? '#ffffff' : 'transparent';
+    document.documentElement.style.setProperty('background', fill, 'important');
+    document.body.style.setProperty('background', fill, 'important');
     $('app').className = 'shape-' + (PL.shape === 'square' ? 'square' : 'wide') + (PL.thumbs ? '' : ' no-thumbs');
   }
 
