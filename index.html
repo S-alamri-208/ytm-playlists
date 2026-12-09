@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YT Music Playlist Embed — Builder</title>
+<link rel="stylesheet" href="css/builder.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">▶</span> YT Music Playlist Embed</div>
+  <button class="btn ghost" id="openSettings">🔑 API keys</button>
+</header>
+
+<div class="banner" id="keyBanner" hidden>
+  Add your API keys to read screenshots and find songs on YouTube. <button class="link" id="bannerSettings">Open API keys</button>
+</div>
+
+<main class="grid">
+  <section class="col">
+    <!-- 1. Import -->
+    <div class="card">
+      <h2><span class="step">1</span> Import from screenshots</h2>
+      <p class="hint">Drop, paste (Ctrl/⌘+V) or choose screenshots of your YouTube Music playlist. Several screenshots or one long scrolling screenshot both work.</p>
+      <label class="drop" id="drop">
+        <input type="file" id="fileInput" accept="image/*" multiple hidden>
+        <strong>Drop screenshots here</strong><span>or click to choose</span>
+      </label>
+      <div class="shots" id="shots"></div>
+      <div class="actions">
+        <label class="check"><input type="checkbox" id="replaceMode"> Replace the current playlist</label>
+        <button class="btn primary" id="identify" disabled>Identify songs</button>
+      </div>
+      <div class="status" id="importStatus"></div>
+    </div>
+
+    <!-- 2. Add -->
+    <div class="card">
+      <h2><span class="step">2</span> Add songs</h2>
+      <form class="inline" id="addForm">
+        <input id="addQuery" placeholder="Song and artist, e.g. “Blinding Lights The Weeknd”, or a YouTube / YT Music link" autocomplete="off">
+        <button class="btn">Search</button>
+      </form>
+      <div class="results" id="addResults"></div>
+    </div>
+
+    <!-- 3. Playlist -->
+    <div class="card">
+      <div class="card-head">
+        <h2><span class="step">3</span> Playlist <span class="count" id="count"></span></h2>
+        <div class="head-actions">
+          <button class="btn ghost small" id="rematch">Re-match unmatched</button>
+          <button class="btn ghost small danger" id="clearAll">Clear</button>
+        </div>
+      </div>
+      <div class="status" id="matchStatus"></div>
+      <ol class="tracks" id="tracks"></ol>
+      <p class="empty-tracks" id="emptyTracks">No songs yet. Import screenshots or add songs above.</p>
+    </div>
+  </section>
+
+  <section class="col side">
+    <!-- 4. Customize -->
+    <div class="card">
+      <h2><span class="step">4</span> Customize</h2>
+      <div class="form">
+        <label>Title<input id="fTitle" maxlength="80"></label>
+        <label><span>Subtitle <small>(optional)</small></span><input id="fSubtitle" maxlength="120" placeholder="e.g. Study vibes · by Saoud"></label>
+        <label><span>Cover image URL <small>(optional — leave empty for a mosaic of the first songs)</small></span><input id="fCover" type="url" placeholder="https://…"></label>
+        <div class="two">
+          <div><span class="lbl">Theme</span>
+            <div class="seg" id="fTheme"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+          </div>
+          <div><span class="lbl">Player</span>
+            <div class="seg" id="fShape"><button data-v="wide">Wide</button><button data-v="square">Square</button></div>
+          </div>
+        </div>
+        <div><span class="lbl">Accent colour</span>
+          <div class="swatches" id="swatches"><input type="color" id="fAccent" title="Custom colour"></div>
+        </div>
+        <label>Corner radius <input type="range" id="fRadius" min="0" max="28"></label>
+        <div class="toggles">
+          <label class="check"><input type="checkbox" id="fThumbs"> Song thumbnails</label>
+          <label class="check"><input type="checkbox" id="fLoop"> Loop playlist</label>
+          <label class="check"><input type="checkbox" id="fShuffle"> Start shuffled</label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Preview -->
+    <div class="card">
+      <div class="card-head">
+        <h2>Live preview</h2>
+        <div class="head-actions">
+          <select id="pvWidth" title="Preview width">
+            <option value="700">Notion page (700px)</option>
+            <option value="390">Phone (390px)</option>
+            <option value="100%">Full width</option>
+          </select>
+          <select id="pvHeight" title="Preview height">
+            <option value="380">380px tall</option>
+            <option value="460" selected>460px tall</option>
+            <option value="560">560px tall</option>
+            <option value="680">680px tall</option>
+          </select>
+        </div>
+      </div>
+      <div class="preview-wrap"><iframe id="preview" title="Widget preview" allow="autoplay; encrypted-media"></iframe></div>
+      <p class="hint" id="pvNote"></p>
+    </div>
+
+    <!-- 5. Publish -->
+    <div class="card">
+      <h2><span class="step">5</span> Publish</h2>
+      <p class="hint">The whole playlist is packed into the link itself, so there's nothing to upload. Change something later? Publish again and swap the link.</p>
+      <button class="btn primary wide" id="publish">Publish &amp; get embed link</button>
+      <div class="publish-out" id="publishOut" hidden>
+        <label class="lbl">Embed link</label>
+        <div class="copyrow"><input id="outUrl" readonly><button class="btn" data-copy="outUrl">Copy</button><a class="btn ghost" id="openOut" target="_blank" rel="noopener">Open</a></div>
+        <p class="hint" id="outInfo"></p>
+        <label class="lbl">iframe code (for other websites)</label>
+        <div class="copyrow"><input id="outCode" readonly><button class="btn" data-copy="outCode">Copy</button></div>
+        <details class="howto" open>
+          <summary>Add it to Notion</summary>
+          <ol>
+            <li>In your Notion page type <code>/embed</code> and press Enter.</li>
+            <li>Paste the embed link and click <b>Embed link</b>.</li>
+            <li>Drag the block's bottom edge to about <b id="outHeight">460</b>px tall.</li>
+          </ol>
+        </details>
+      </div>
+      <details class="howto">
+        <summary>Edit a playlist you already published</summary>
+        <form class="inline" id="loadForm"><input id="loadUrl" placeholder="Paste an embed link"><button class="btn">Load</button></form>
+      </details>
+    </div>
+  </section>
+</main>
+
+<dialog id="settings">
+  <form method="dialog" id="settingsForm">
+    <h2>API keys</h2>
+    <p class="hint">Keys are saved only in this browser (localStorage). They are never put into the embed link or your repo. The widget itself needs no keys.</p>
+    <label><span>Anthropic API key <small>— reads your screenshots</small></span>
+      <input id="kAnthropic" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
+    <label>Claude model
+      <input id="kModel" list="models" autocomplete="off">
+      <datalist id="models">
+        <option value="claude-sonnet-5-5">
+        <option value="claude-haiku-5-5">
+        <option value="claude-opus-5-5">
+      </datalist>
+    </label>
+    <label><span>YouTube Data API v3 key <small>— finds each song's video</small></span>
+      <input id="kYouTube" type="password" autocomplete="off" placeholder="AIza…"></label>
+    <details class="howto">
+      <summary>Where do I get these?</summary>
+      <ul>
+        <li><b>Anthropic:</b> console.anthropic.com → API Keys. Setting a monthly spend limit there is a good idea.</li>
+        <li><b>YouTube:</b> console.cloud.google.com → create a project → enable “YouTube Data API v3” → Credentials → Create API key. Restrict it to <i>HTTP referrers</i> → <code>https://YOUR-USERNAME.github.io/*</code> and to the YouTube Data API.</li>
+        <li>Each song search uses 100 of the free 10,000 daily YouTube quota units, so about 100 songs a day.</li>
+      </ul>
+    </details>
+    <div class="actions"><button class="btn ghost" type="button" id="cancelKeys">Cancel</button><button class="btn primary" id="saveKeys" value="save">Save</button></div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script src="js/codec.js"></script>
+<script src="js/builder.js"></script>
+</body>
+</html>
