@@ -11,6 +11,7 @@
     accent: '#e5484d',
     shape: 'wide',      // 'wide' (356x200 player) | 'square' (200x200 player)
     radius: 14,
+    page: 'auto',       // colour scheme of the page it's embedded in: 'auto' | 'dark' | 'light'
     thumbs: true,       // show thumbnails in track list
     loop: true,         // loop the playlist
     shuffle: false,     // start shuffled
@@ -48,6 +49,7 @@
     if (p.accent !== DEFAULTS.accent) o.a = p.accent;
     if (p.shape !== DEFAULTS.shape) o.sh = p.shape;
     if (p.radius !== DEFAULTS.radius) o.r = p.radius;
+    if (p.page && p.page !== DEFAULTS.page) o.pg = p.page;
     let f = 0;
     if (p.thumbs) f |= 1;
     if (p.loop) f |= 2;
@@ -71,6 +73,7 @@
       accent: o.a || DEFAULTS.accent,
       shape: o.sh || DEFAULTS.shape,
       radius: typeof o.r === 'number' ? o.r : DEFAULTS.radius,
+      page: o.pg || DEFAULTS.page,
       thumbs: !!(f & 1),
       loop: !!(f & 2),
       shuffle: !!(f & 4),

@@ -418,6 +418,7 @@
     $('fThumbs').checked = pl.thumbs; $('fLoop').checked = pl.loop; $('fShuffle').checked = pl.shuffle;
     document.querySelectorAll('#fTheme button').forEach(b => b.classList.toggle('on', b.dataset.v === pl.theme));
     document.querySelectorAll('#fShape button').forEach(b => b.classList.toggle('on', b.dataset.v === pl.shape));
+    document.querySelectorAll('#fPage button').forEach(b => b.classList.toggle('on', b.dataset.v === (pl.page || 'auto')));
     document.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b.dataset.c.toLowerCase() === pl.accent.toLowerCase()));
   }
   function wireCustomize() {
@@ -435,6 +436,7 @@
     sw.addEventListener('click', e => { const b = e.target.closest('.sw'); if (b) { pl.accent = b.dataset.c; changed(); } });
     $('fTheme').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pl.theme = b.dataset.v; changed(); } });
     $('fShape').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pl.shape = b.dataset.v; changed(); } });
+    $('fPage').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pl.page = b.dataset.v; changed(); } });
   }
 
   // =====================================================================

@@ -43,6 +43,7 @@ To change a published playlist, open **Edit a playlist you already published** i
 - **The video stays visible.** YouTube requires the embedded player to be visible and at least 200×200px, so the "artwork" area *is* the player. It shows a cover until you press play, then the video.
 - **Unplayable songs.** Some uploads block embedding. The builder filters them out of searches and flags any that slip through. The widget skips them.
 - **Link length.** Each song adds about 60–70 characters to the link. For playlists of 100+ songs, the data automatically moves after the `#` in the link.
+- **Transparent corners.** In **Customize → Page it's embedded on**, pick **Dark page** if your Notion is in dark mode, or **Light page** for light mode. **Match device** works when Notion follows your computer's theme. Otherwise the browser may paint white behind the rounded corners.
 - **Keyboard (widget).** Space plays or pauses. Shift + ← / → goes to the previous or next song.
 
 ## Files
