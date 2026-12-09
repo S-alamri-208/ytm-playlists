@@ -1,24 +1,18 @@
-// Builder: screenshots -> Claude -> YouTube matching -> editable playlist -> customize -> publish link.
+// Builder: song list (from a Claude chat) -> YouTube matching -> editable playlist -> customize -> publish link.
+// Runs entirely in the browser. The only key it uses is a free YouTube Data API key.
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
-  const LS = { anthropic: 'ytpe.anthropicKey', youtube: 'ytpe.youtubeKey', model: 'ytpe.model', draft: 'ytpe.draft' };
-  const DEFAULT_MODEL = 'claude-sonnet-5-5';
+  const LS = { youtube: 'ytpe.youtubeKey', draft: 'ytpe.draft' };
   const SWATCHES = ['#e5484d', '#ff8a3d', '#f5c542', '#3ecf8e', '#1db954', '#2fb4ff', '#6e56cf', '#e93d82', '#ffffff', '#8b8d98'];
-  const MAX_IMAGES_PER_CALL = 16;
 
   // ---------- state ----------
   let pl = Object.assign({}, PLCodec.DEFAULTS, { tracks: [] });   // tracks carry extra builder-only fields
-  let shots = [];              // [{ id, file, url }]
   let openPicker = null;       // uid of track whose match picker is open
   let uidSeq = 1;
   const uid = () => 't' + Date.now().toString(36) + (uidSeq++);
 
-  const keys = () => ({
-    anthropic: localStorage.getItem(LS.anthropic) || '',
-    youtube: localStorage.getItem(LS.youtube) || '',
-    model: localStorage.getItem(LS.model) || DEFAULT_MODEL
-  });
+  const keys = () => ({ youtube: localStorage.getItem(LS.youtube) || '' });
 
   // ---------- helpers ----------
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -191,124 +185,63 @@
   }
 
   // =====================================================================
-  //  Screenshots -> Claude
+  //  Import: prompt for a normal Claude chat -> pasted song list
   // =====================================================================
-  function addShots(files) {
-    [...files].filter(f => f.type.startsWith('image/')).forEach(f => shots.push({ id: uid(), file: f, url: URL.createObjectURL(f) }));
-    renderShots();
-  }
-  function renderShots() {
-    $('shots').innerHTML = shots.map(s => '<div class="shot"><img src="' + s.url + '" alt=""><button data-id="' + s.id + '" title="Remove">✕</button></div>').join('');
-    $('identify').disabled = !shots.length;
-  }
-  // Downscale, and slice very tall scrolling screenshots so text stays legible.
-  async function prepareImages() {
-    const out = [];
-    for (const s of shots) {
-      const bmp = await createImageBitmap(s.file);
-      const { width: w, height: h } = bmp;
-      const tall = h / w > 2.2;
-      const scale = tall ? Math.min(1, 1200 / w) : Math.min(1, 1800 / Math.max(w, h));
-      const W = Math.round(w * scale), H = Math.round(h * scale);
-      const sliceH = tall ? Math.round(W * 1.9) : H, overlap = tall ? Math.round(W * 0.15) : 0;
-      for (let y = 0; y < H; y += sliceH - overlap) {
-        const hh = Math.min(sliceH, H - y);
-        if (hh < 40 && y > 0) break;
-        const c = document.createElement('canvas');
-        c.width = W; c.height = hh;
-        c.getContext('2d').drawImage(bmp, 0, y / scale, w, hh / scale, 0, 0, W, hh);
-        out.push(c.toDataURL('image/jpeg', 0.88).split(',')[1]);
-        if (y + hh >= H) break;
-      }
-      bmp.close && bmp.close();
-    }
-    return out;
-  }
-  const PROMPT = [
-    'These images are screenshots of a YouTube Music playlist, in scroll order. Consecutive screenshots may overlap.',
-    'List every song that belongs to the playlist, top to bottom, by calling save_playlist.',
-    '- title: the song title as shown. If it is cut off with "…", complete it only when you are confident; otherwise keep the visible part.',
-    '- artist: only the artist name(s). YouTube Music often shows "Artist • Album" or "Artist • 3:45" — drop the album, duration and view counts.',
-    '- Skip anything that is not a playlist entry: the "Suggestions" / "Recommended" section, ads, headers, buttons, the now-playing bar.',
-    '- Where screenshots overlap, list each song once.',
-    '- If the playlist name is visible, put it in playlist_title.'
+  const CHAT_PROMPT = [
+    "I'm attaching screenshots of a YouTube Music playlist, in scroll order. Consecutive screenshots may overlap.",
+    'List every song in the playlist from top to bottom.',
+    '',
+    'Reply with ONLY one code block in exactly this format, and nothing else:',
+    'Playlist: <playlist name, if visible>',
+    '<song title> — <artist>',
+    '<song title> — <artist>',
+    '',
+    'Rules:',
+    '- Use the title as shown. If it is cut off with "…", complete it only if you are sure; otherwise keep the visible part.',
+    '- Artist names only. YouTube Music often shows "Artist • Album" or "Artist • 3:45" — drop the album, duration and view counts.',
+    '- Skip anything that is not a playlist entry: the Suggestions/Recommended section, ads, headers, buttons, the now-playing bar.',
+    '- Where screenshots overlap, list each song only once.',
+    '- No numbering, no bullets.'
   ].join('\n');
-  const TOOL = {
-    name: 'save_playlist',
-    description: 'Save the songs read from the playlist screenshots, in order.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        playlist_title: { type: 'string', description: 'Playlist name if visible' },
-        songs: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, artist: { type: 'string' } }, required: ['title', 'artist'] } }
-      },
-      required: ['songs']
-    }
-  };
-  async function askClaude(images, note) {
-    const k = keys();
-    const content = images.map(data => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }));
-    content.push({ type: 'text', text: PROMPT + (note ? '\n\n' + note : '') });
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': k.anthropic,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true'
-      },
-      body: JSON.stringify({
-        model: k.model, max_tokens: 8000,
-        tools: [TOOL], tool_choice: { type: 'tool', name: 'save_playlist' },
-        messages: [{ role: 'user', content }]
-      })
+
+  // Accepts Claude's format plus common variations: numbering, bullets, "-", "–", "by", tabs, code fences.
+  function parseList(text) {
+    let title = '';
+    const songs = [];
+    String(text || '').split(/\r?\n/).forEach(raw => {
+      let line = raw.trim();
+      if (!line || /^```/.test(line)) return;
+      const pm = line.match(/^playlist(?:\s+(?:name|title))?\s*[:：]\s*(.*)$/i);
+      if (pm) { if (!title) title = pm[1].replace(/^<.*>$/, '').trim(); return; }
+      line = line.replace(/^(\d+\s*[\.\):]|[-*•·])\s+/, '').replace(/\*\*/g, '').trim();
+      if (!line) return;
+      let t = line, a = '';
+      let parts = line.split(/\s+[—–]\s+/);
+      if (parts.length >= 2) { t = parts[0]; a = parts.slice(1).join(' — '); }
+      else if (line.includes('\t')) { parts = line.split('\t'); t = parts[0]; a = parts[1] || ''; }
+      else if (/\s+by\s+/i.test(line)) { const i = line.search(/\s+by\s+/i); t = line.slice(0, i); a = line.slice(i).replace(/^\s+by\s+/i, ''); }
+      else { const i = line.lastIndexOf(' - '); if (i > 0) { t = line.slice(0, i); a = line.slice(i + 3); } }
+      t = t.trim().replace(/^["“'](.*)["”']$/, '$1');
+      a = a.replace(/\s*[•·].*$/, '').trim();
+      if (t) songs.push({ title: t, artist: a });
     });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      const m = (data.error && data.error.message) || ('HTTP ' + r.status);
-      throw new Error(r.status === 401 ? 'Your Anthropic API key was rejected. Check it in API keys.' : 'Claude API: ' + m);
-    }
-    const use = (data.content || []).find(b => b.type === 'tool_use');
-    if (!use) throw new Error('Claude did not return a song list. Try clearer screenshots.');
-    return use.input;
+    return { title, songs };
   }
-  async function identify() {
-    const k = keys();
-    if (!k.anthropic) { status($('importStatus'), 'Add your Anthropic API key first (API keys, top right).', true); openSettings(); return; }
-    const btn = $('identify');
-    btn.disabled = true;
-    try {
-      status($('importStatus'), 'Preparing images…');
-      const imgs = await prepareImages();
-      const found = [];
-      let title = '';
-      for (let i = 0; i < imgs.length; i += MAX_IMAGES_PER_CALL) {
-        const batch = imgs.slice(i, i + MAX_IMAGES_PER_CALL);
-        const part = imgs.length > MAX_IMAGES_PER_CALL ? ' (part ' + (i / MAX_IMAGES_PER_CALL + 1) + ' of ' + Math.ceil(imgs.length / MAX_IMAGES_PER_CALL) + ')' : '';
-        status($('importStatus'), 'Reading ' + batch.length + ' image' + (batch.length > 1 ? 's' : '') + ' with Claude' + part + '…');
-        const note = found.length ? 'Songs already captured from earlier screenshots (do not repeat them if they reappear at the top due to overlap): ' + found.slice(-8).map(s => s.title + ' — ' + s.artist).join('; ') : '';
-        const res = await askClaude(batch, note);
-        if (res.playlist_title && !title) title = res.playlist_title;
-        (res.songs || []).forEach(s => { if (s && s.title) found.push({ title: String(s.title).trim(), artist: String(s.artist || '').trim() }); });
-      }
-      // de-duplicate across batches
-      const seen = new Set();
-      const songs = found.filter(s => { const key = norm(s.title) + '|' + norm(s.artist); if (seen.has(key)) return false; seen.add(key); return true; });
-      if (!songs.length) { status($('importStatus'), 'No songs found in those screenshots.', true); return; }
-      if ($('replaceMode').checked) pl.tracks = [];
-      if (title && (!pl.title || pl.title === PLCodec.DEFAULTS.title)) { pl.title = title; fillCustomize(); }
-      const added = songs.map(s => ({ uid: uid(), id: null, title: s.title, artist: s.artist, duration: 0, status: 'pending' }));
-      pl.tracks.push(...added);
-      shots.forEach(s => URL.revokeObjectURL(s.url)); shots = []; renderShots();
-      status($('importStatus'), 'Found ' + songs.length + ' songs. Matching them on YouTube…');
-      render(); save();
-      await matchTracks(added);
-      status($('importStatus'), 'Found ' + songs.length + ' songs.');
-    } catch (e) {
-      status($('importStatus'), e.message || String(e), true);
-    } finally {
-      btn.disabled = !shots.length;
-    }
+
+  async function importList() {
+    const { title, songs: raw } = parseList($('listInput').value);
+    const seen = new Set();
+    const songs = raw.filter(s => { const k = norm(s.title) + '|' + norm(s.artist); if (seen.has(k)) return false; seen.add(k); return true; });
+    if (!songs.length) { status($('importStatus'), 'Couldn’t find any songs in that text. Each line should look like “Song title — Artist”.', true); return; }
+    if ($('replaceMode').checked) { pl.tracks = []; openPicker = null; }
+    if (title && (!pl.title || pl.title === PLCodec.DEFAULTS.title)) { pl.title = title; fillCustomize(); }
+    const added = songs.map(s => ({ uid: uid(), id: null, title: s.title, artist: s.artist, duration: 0, status: 'pending' }));
+    pl.tracks.push(...added);
+    $('listInput').value = '';
+    $('importList').disabled = true;
+    status($('importStatus'), 'Added ' + songs.length + ' song' + (songs.length > 1 ? 's' : '') + (raw.length > songs.length ? ' (' + (raw.length - songs.length) + ' duplicate' + (raw.length - songs.length > 1 ? 's' : '') + ' skipped)' : '') + '.');
+    render(); save();
+    await matchTracks(added);
   }
 
   // =====================================================================
@@ -322,7 +255,7 @@
     const box = $('addResults');
     const id = parseYouTubeId(q);
     if (id) { await addById(id); $('addQuery').value = ''; box.innerHTML = ''; return; }
-    if (!keys().youtube) { box.innerHTML = '<p class="status err">Searching needs a YouTube Data API key (API keys, top right). You can still paste a YouTube or YT Music link.</p>'; return; }
+    if (!keys().youtube) { box.innerHTML = '<p class="status err">Searching needs a YouTube Data API key (YouTube key, top right). You can still paste a YouTube or YT Music link.</p>'; return; }
     box.innerHTML = '<p class="status">Searching…</p>';
     try {
       lastResults = await ytSearch(q, 6);
@@ -566,17 +499,17 @@
   //  Settings
   // =====================================================================
   function openSettings() {
-    const k = keys();
-    $('kAnthropic').value = k.anthropic; $('kYouTube').value = k.youtube; $('kModel').value = k.model;
+    $('kYouTube').value = keys().youtube;
     $('settings').returnValue = '';
     $('settings').showModal();
   }
-  function updateBanner() { const k = keys(); $('keyBanner').hidden = !!(k.anthropic && k.youtube); }
+  function updateBanner() { $('keyBanner').hidden = !!keys().youtube; }
 
   // =====================================================================
   //  Boot
   // =====================================================================
   function boot() {
+    ['ytpe.anthropicKey', 'ytpe.model'].forEach(k => localStorage.removeItem(k));   // left over from the old Claude API version
     restore();
     wireTracks();
     wireCustomize();
@@ -587,21 +520,12 @@
     updatePreview();
 
     // import
-    $('fileInput').addEventListener('change', e => { addShots(e.target.files); e.target.value = ''; });
-    const drop = $('drop');
-    ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); drop.classList.add('over'); } }));
-    ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, () => drop.classList.remove('over')));
-    drop.addEventListener('drop', e => { e.preventDefault(); addShots(e.dataTransfer.files); });
-    document.addEventListener('paste', e => {
-      const files = [...(e.clipboardData && e.clipboardData.files || [])].filter(f => f.type.startsWith('image/'));
-      if (files.length) { e.preventDefault(); addShots(files); toast('Screenshot added'); }
+    $('copyPrompt').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(CHAT_PROMPT); toast('Prompt copied, now paste it into Claude'); }
+      catch (e) { $('listInput').value = CHAT_PROMPT; $('listInput').select(); toast('Copy the selected prompt, then clear the box'); }
     });
-    $('shots').addEventListener('click', e => {
-      const b = e.target.closest('button[data-id]'); if (!b) return;
-      const i = shots.findIndex(s => s.id === b.dataset.id);
-      URL.revokeObjectURL(shots[i].url); shots.splice(i, 1); renderShots();
-    });
-    $('identify').addEventListener('click', identify);
+    $('listInput').addEventListener('input', () => { $('importList').disabled = !$('listInput').value.trim(); });
+    $('importList').addEventListener('click', importList);
 
     // add
     $('addForm').addEventListener('submit', addSearch);
@@ -634,11 +558,9 @@
     $('cancelKeys').addEventListener('click', () => $('settings').close('cancel'));
     $('settings').addEventListener('close', () => {
       if ($('settings').returnValue !== 'save') return;
-      localStorage.setItem(LS.anthropic, $('kAnthropic').value.trim());
       localStorage.setItem(LS.youtube, $('kYouTube').value.trim());
-      localStorage.setItem(LS.model, $('kModel').value.trim() || DEFAULT_MODEL);
       updateBanner();
-      toast('Keys saved in this browser');
+      toast('Key saved in this browser');
     });
   }
   boot();

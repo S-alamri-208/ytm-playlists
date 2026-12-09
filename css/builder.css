@@ -51,15 +51,6 @@ select { width: auto; padding: 5px 8px; font-size: 12.5px; }
 .status:empty { display: none; }
 .status.err { color: var(--bad); }
 
-/* drop zone */
-.drop { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 26px; border: 1.5px dashed #3a3a46; border-radius: 10px; cursor: pointer; color: var(--muted); text-align: center; transition: border-color .15s, background .15s; }
-.drop strong { color: var(--fg); }
-.drop.over, .drop:hover { border-color: var(--accent); background: rgba(255,78,69,.05); }
-.shots { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-.shot { position: relative; width: 74px; height: 110px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); background: #000; }
-.shot img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
-.shot button { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: rgba(0,0,0,.75); color: #fff; cursor: pointer; font-size: 11px; line-height: 1; }
-
 /* search results */
 .results { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
 .results:empty { display: none; }
@@ -144,3 +135,8 @@ dialog label { display: flex; flex-direction: column; gap: 5px; font-size: 13px;
 .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(20px); background: #fff; color: #111; padding: 9px 16px; border-radius: 99px; font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none; transition: .2s; z-index: 50; }
 .toast.show { opacity: 1; transform: translateX(-50%); }
 img.broken { visibility: hidden; }
+.import-steps { margin: 0 0 12px; padding-left: 20px; color: var(--muted); font-size: 13.5px; }
+.import-steps li { margin-bottom: 6px; }
+.import-steps a { color: var(--fg); }
+textarea { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; outline: none; resize: vertical; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; color: var(--fg); }
+textarea:focus { border-color: #4a4a58; }
