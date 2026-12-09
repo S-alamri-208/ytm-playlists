@@ -69,16 +69,16 @@ Levitating — Dua Lipa
       <div class="form">
         <label>Title<input id="fTitle" maxlength="80"></label>
         <label><span>Subtitle <small>(optional)</small></span><input id="fSubtitle" maxlength="120" placeholder="e.g. Study vibes · by Saoud"></label>
-        <label><span>Cover image URL <small>(optional — leave empty for a mosaic of the first songs)</small></span><input id="fCover" type="url" placeholder="https://…"></label>
-        <div class="two">
-          <div><span class="lbl">Theme</span>
-            <div class="seg" id="fTheme"><button data-v="dark">Dark</button><button data-v="light">Light</button></div>
-          </div>
-          <div><span class="lbl">Player</span>
-            <div class="seg" id="fShape"><button data-v="wide">Wide</button><button data-v="square">Square</button></div>
+        <div><span class="lbl">Cover image <small>(optional)</small></span>
+          <div class="cover-row">
+            <img id="coverPreview" alt="" src="assets/cover-default.jpg">
+            <div class="cover-in">
+              <input id="fCover" type="url" placeholder="Paste an image link: https://…">
+              <small>On Pinterest or Google Images, right-click an image → <b>Copy image address</b>. Leave empty for the default cover.</small>
+            </div>
           </div>
         </div>
-        <div><span class="lbl">Accent colour</span>
+        <div><span class="lbl">Card colour</span>
           <div class="swatches" id="swatches"><input type="color" id="fAccent" title="Custom colour"></div>
         </div>
         <label>Corner radius <input type="range" id="fRadius" min="0" max="28"></label>
@@ -104,7 +104,8 @@ Levitating — Dua Lipa
             <option value="100%">Full width</option>
           </select>
           <select id="pvHeight" title="Preview height">
-            <option value="380">380px tall</option>
+            <option value="152">152px (compact)</option>
+            <option value="352">352px tall</option>
             <option value="460" selected>460px tall</option>
             <option value="560">560px tall</option>
             <option value="680">680px tall</option>

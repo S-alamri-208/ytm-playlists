@@ -4,7 +4,8 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const LS = { youtube: 'ytpe.youtubeKey', draft: 'ytpe.draft' };
-  const SWATCHES = ['#e5484d', '#ff8a3d', '#f5c542', '#3ecf8e', '#1db954', '#2fb4ff', '#6e56cf', '#e93d82', '#ffffff', '#8b8d98'];
+  // muted, Spotify-embed-like card colours (pale ones automatically get dark text)
+  const SWATCHES = ['#8a6d2b', '#a4471c', '#7b3e4f', '#4f6283', '#2f4d7a', '#2f7370', '#5f7458', '#8a6a86', '#6e6e73', '#b3727f', '#c49a5a', '#e8c8d0'];
 
   // ---------- state ----------
   let pl = Object.assign({}, PLCodec.DEFAULTS, { tracks: [] });   // tracks carry extra builder-only fields
@@ -413,13 +414,17 @@
   // =====================================================================
   function fillCustomize() {
     $('fTitle').value = pl.title; $('fSubtitle').value = pl.subtitle; $('fCover').value = pl.cover;
+    setCoverPreview();
     $('fAccent').value = /^#[0-9a-f]{6}$/i.test(pl.accent) ? pl.accent : '#e5484d';
     $('fRadius').value = pl.radius;
     $('fThumbs').checked = pl.thumbs; $('fLoop').checked = pl.loop; $('fShuffle').checked = pl.shuffle;
-    document.querySelectorAll('#fTheme button').forEach(b => b.classList.toggle('on', b.dataset.v === pl.theme));
-    document.querySelectorAll('#fShape button').forEach(b => b.classList.toggle('on', b.dataset.v === pl.shape));
     document.querySelectorAll('#fPage button').forEach(b => b.classList.toggle('on', b.dataset.v === (pl.page || 'auto')));
     document.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b.dataset.c.toLowerCase() === pl.accent.toLowerCase()));
+  }
+  function setCoverPreview() {
+    const img = $('coverPreview'), u = (pl.cover || '').trim();
+    img.onerror = () => { img.onerror = null; img.src = 'assets/cover-default.jpg'; if (u) toast('That image link didn’t load, so the default cover will show'); };
+    img.src = /^https?:\/\//i.test(u) ? u : 'assets/cover-default.jpg';
   }
   function wireCustomize() {
     const sw = $('swatches');
@@ -434,8 +439,6 @@
     $('fLoop').addEventListener('change', e => { pl.loop = e.target.checked; changed(); });
     $('fShuffle').addEventListener('change', e => { pl.shuffle = e.target.checked; changed(); });
     sw.addEventListener('click', e => { const b = e.target.closest('.sw'); if (b) { pl.accent = b.dataset.c; changed(); } });
-    $('fTheme').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pl.theme = b.dataset.v; changed(); } });
-    $('fShape').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pl.shape = b.dataset.v; changed(); } });
     $('fPage').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pl.page = b.dataset.v; changed(); } });
   }
 

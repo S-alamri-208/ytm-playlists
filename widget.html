@@ -4,151 +4,180 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<!-- Declaring both schemes keeps the iframe transparent inside light AND dark pages (e.g. Notion dark mode).
-     Without it, Chrome paints an opaque white backdrop when the host page's colour scheme differs. -->
+<!-- Declaring both schemes keeps the iframe transparent inside light AND dark pages. -->
 <meta name="color-scheme" content="light dark">
 <title>Playlist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --accent: #e5484d; --on-accent: #fff;
-    --top: #3a1517; --bottom: #121212;
-    --fg: #fff; --muted: rgba(255,255,255,.62); --line: rgba(255,255,255,.08);
-    --hover: rgba(255,255,255,.07); --radius: 14px;
+    --hero: #4a3a28; --hero-hi: #5a4832; --list: #3a2d1f;
+    --fg: #fff; --muted: rgba(255,255,255,.68); --faint: rgba(255,255,255,.14); --hover: rgba(255,255,255,.08);
+    --play-bg: #fff; --play-fg: #111; --radius: 14px; --cover: 152px;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: transparent !important; color-scheme: light dark; }
+  html, body { margin: 0; height: 100%; background: transparent; color-scheme: light dark; }
   body {
-    font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans Arabic", sans-serif;
-    color: var(--fg); background: transparent; overflow: hidden;
-    -webkit-font-smoothing: antialiased;
+    font: 14px/1.35 "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Arabic", Arial, sans-serif;
+    color: var(--fg); overflow: hidden; -webkit-font-smoothing: antialiased;
   }
   button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+  svg { display: block; }
+
   #app {
-    height: 100%; display: flex; flex-direction: column; overflow: hidden;
-    border-radius: var(--radius);
-    background: linear-gradient(180deg, var(--top) 0%, var(--bottom) 78%);
+    position: relative; isolation: isolate; height: 100%; overflow: hidden;
+    display: flex; flex-direction: column; border-radius: var(--radius); background: var(--list);
   }
+
+  /* YouTube player: lives underneath the card; revealed only when "Show video" is on */
+  .yt-layer { position: absolute; top: 0; left: 0; width: 240px; height: 240px; z-index: 0; pointer-events: none; }
+  .yt-layer iframe, #yt { width: 100%; height: 100%; border: 0; display: block; }
+  .video-on .yt-layer { inset: 0; width: auto; height: auto; z-index: 5; pointer-events: auto; background: #000; }
+  .vclose { position: absolute; top: 10px; right: 10px; z-index: 6; display: none; width: 30px; height: 30px; border-radius: 50%; background: rgba(0,0,0,.7); color: #fff; place-items: center; }
+  .video-on .vclose { display: grid; }
 
   /* ---------- header ---------- */
-  .hero { display: flex; gap: 20px; padding: 18px 18px 14px; align-items: stretch; }
-  .stage {
-    position: relative; flex: none; background: #000; overflow: hidden;
-    border-radius: calc(var(--radius) * .6); box-shadow: 0 8px 28px rgba(0,0,0,.35);
+  .hero {
+    position: relative; z-index: 1; flex: none; display: flex; gap: 18px; padding: 16px 16px 18px;
+    background: linear-gradient(165deg, var(--hero-hi) 0%, var(--hero) 70%);
   }
-  .shape-wide .stage { width: 356px; height: 200px; }
-  .shape-square .stage { width: 200px; height: 200px; }
-  .stage iframe, #yt { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   .cover {
-    position: absolute; inset: 0; display: grid; place-items: center; z-index: 2;
-    background: #111; transition: opacity .25s;
+    width: var(--cover); height: var(--cover); flex: none; border-radius: 8px; overflow: hidden;
+    background: #d9d9d9; box-shadow: 0 10px 26px rgba(0,0,0,.32);
   }
-  .cover.hidden { opacity: 0; pointer-events: none; }
-  .cover .art { position: absolute; inset: 0; display: grid; }
-  .cover .art.mosaic { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
-  .cover .art img { width: 100%; height: 100%; object-fit: cover; display: block; min-height: 0; }
-  .cover .big-play {
-    position: relative; width: 58px; height: 58px; border-radius: 50%;
-    background: var(--accent); color: var(--on-accent); display: grid; place-items: center;
-    box-shadow: 0 6px 20px rgba(0,0,0,.45); transition: transform .15s;
+  .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .top { display: flex; align-items: flex-start; gap: 6px; }
+  .titles { flex: 1; min-width: 0; padding-top: 4px; }
+  h1 {
+    margin: 0 0 3px; font-size: 25px; line-height: 1.12; font-weight: 800; letter-spacing: -.015em;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   }
-  .cover:hover .big-play { transform: scale(1.07); }
+  .sub, .now { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { font-size: 14px; font-weight: 500; }
+  .now { font-size: 12.5px; margin-top: 8px; display: flex; align-items: center; gap: 6px; min-height: 16px; }
+  .now b { color: var(--fg); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .now span { overflow: hidden; text-overflow: ellipsis; }
+  .icons { display: flex; gap: 2px; margin: -4px -6px 0 0; }
+  .mini { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); transition: color .15s, background .15s; }
+  .mini:hover { color: var(--fg); background: var(--hover); }
+  a.mini { text-decoration: none; }
 
-  .info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
-  .eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-  h1 { margin: 0; font-size: 26px; line-height: 1.15; font-weight: 800; letter-spacing: -.01em;
-       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .sub { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .now { font-size: 13px; min-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .now b { font-weight: 600; }
-  .now a { color: var(--muted); text-decoration: none; margin-left: 6px; font-size: 12px; }
-  .now a:hover { color: var(--fg); text-decoration: underline; }
+  .bottom { margin-top: auto; display: flex; align-items: center; gap: 4px; padding-top: 10px; }
+  .time {
+    margin-right: auto; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--fg);
+    background: var(--faint); padding: 3px 8px; border-radius: 5px; font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .ctl { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--fg); opacity: .9; transition: background .15s, opacity .15s, transform .1s; }
+  .ctl:hover { opacity: 1; background: var(--hover); }
+  .ctl:active { transform: scale(.92); }
+  /* redesigned shuffle / repeat: soft rounded tiles that light up when active */
+  .tog { position: relative; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: var(--muted); transition: background .15s, color .15s; }
+  .tog:hover { color: var(--fg); background: var(--hover); }
+  .tog.on { color: var(--fg); background: var(--faint); }
+  .tog.on::after { content: ""; position: absolute; bottom: 3px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--fg); }
+  .tog .badge { position: absolute; top: 4px; right: 4px; min-width: 12px; height: 12px; border-radius: 6px; background: var(--fg); color: var(--hero); font-size: 8.5px; font-weight: 800; line-height: 12px; text-align: center; }
+  .play {
+    width: 50px; height: 50px; margin-left: 8px; border-radius: 50%; flex: none; display: grid; place-items: center;
+    background: var(--play-bg); color: var(--play-fg); box-shadow: 0 6px 18px rgba(0,0,0,.28); transition: transform .12s;
+  }
+  .play:hover { transform: scale(1.05); }
+  .play:active { transform: scale(.96); }
+  .sep { width: 1px; height: 18px; background: var(--faint); margin: 0 4px; }
 
-  .controls { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
-  .ic { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); transition: color .15s, background .15s; position: relative; }
-  .ic:hover { color: var(--fg); background: var(--hover); }
-  .ic.on { color: var(--accent); }
-  .ic.on::after { content: ""; position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
-  .ic .one { position: absolute; font-size: 8px; font-weight: 800; top: 7px; right: 6px; }
-  .play { width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; transition: transform .12s; }
-  .play:hover { transform: scale(1.06); }
-  .vol { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-  .progress { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; flex: 1; height: 16px; margin: 0; cursor: pointer; }
-  input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--fg) var(--pct, 0%), var(--line) var(--pct, 0%)); }
-  input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--fg) var(--pct, 0%), var(--line) var(--pct, 0%)); }
-  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--fg); margin-top: -4px; opacity: 0; transition: opacity .15s; }
-  input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--fg); }
-  input[type=range]:hover::-webkit-slider-thumb { opacity: 1; }
-  input[type=range]:hover { --line: rgba(127,127,127,.35); }
-  #volume { width: 72px; flex: none; }
+  /* thin progress bar along the bottom edge of the header */
+  .seek { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; transform: translateY(50%); cursor: pointer; z-index: 2; touch-action: none; }
+  .seek::before, .seek .fill { content: ""; position: absolute; left: 0; top: 50%; height: 3px; margin-top: -1.5px; transition: height .12s, margin .12s; }
+  .seek::before { right: 0; background: var(--faint); }
+  .seek .fill { width: 0; background: var(--fg); }
+  .seek:hover::before, .seek:hover .fill { height: 5px; margin-top: -2.5px; }
 
   /* ---------- track list ---------- */
-  .list { list-style: none; margin: 0; padding: 4px 8px 12px; overflow-y: auto; flex: 1; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-  .row { display: grid; grid-template-columns: 28px auto 1fr auto; gap: 12px; align-items: center; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
-  .no-thumbs .row { grid-template-columns: 28px 1fr auto; }
+  .list {
+    position: relative; z-index: 1; flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0;
+    padding: 10px 8px 12px; background: var(--list); scrollbar-width: thin; scrollbar-color: var(--faint) transparent;
+  }
+  .list::-webkit-scrollbar { width: 8px; }
+  .list::-webkit-scrollbar-thumb { background: var(--faint); border-radius: 4px; }
+  .row { display: grid; grid-template-columns: 26px 38px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 7px 12px; border-radius: 8px; cursor: pointer; }
+  .no-thumbs .row { grid-template-columns: 26px minmax(0, 1fr) auto; }
   .no-thumbs .row img { display: none; }
   .row:hover { background: var(--hover); }
-  .row .n { text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
-  .row img { width: 40px; height: 40px; object-fit: cover; border-radius: 5px; background: var(--line); display: block; }
+  .row .n { text-align: center; color: var(--muted); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  .row img { width: 38px; height: 38px; border-radius: 4px; object-fit: cover; background: var(--faint); display: block; }
   .row .t { min-width: 0; }
   .row .t div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .row .t .a { color: var(--muted); font-size: 12.5px; }
-  .row .d { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
-  .row.active .t div:first-child, .row.active .n { color: var(--accent); }
+  .row .ti { font-size: 14.5px; font-weight: 500; }
+  .row .a { color: var(--muted); font-size: 12.5px; margin-top: 1px; }
+  .row .d { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .row.active .ti { font-weight: 700; }
   .row.bad { opacity: .4; }
-  .row.bad .d::after { content: " unavailable"; }
-  .eq { display: none; height: 14px; gap: 2px; align-items: flex-end; justify-content: center; }
-  .eq i { width: 3px; background: var(--accent); animation: eq .9s ease-in-out infinite; }
+  .row.bad .d::after { content: " · unavailable"; }
+  .eq { display: none; height: 13px; gap: 2px; align-items: flex-end; justify-content: center; }
+  .eq i { width: 3px; border-radius: 1px; background: var(--fg); animation: eq .9s ease-in-out infinite; }
   .eq i:nth-child(2) { animation-delay: -.3s; } .eq i:nth-child(3) { animation-delay: -.6s; }
-  @keyframes eq { 0%,100% { height: 4px; } 50% { height: 14px; } }
+  @keyframes eq { 0%,100% { height: 3px; } 50% { height: 13px; } }
   .playing .row.active .eq { display: flex; }
   .playing .row.active .num { display: none; }
+  .row.active:not(.x) .num { color: var(--fg); font-weight: 700; }
 
-  .empty { margin: auto; text-align: center; padding: 24px; color: var(--muted); }
-  .empty a { color: var(--accent); }
-  .notice { font-size: 12px; color: var(--muted); padding: 0 18px 8px; }
+  .notice { position: relative; z-index: 1; font-size: 12px; color: var(--muted); padding: 8px 20px 0; background: var(--list); }
+  .empty { margin: auto; text-align: center; padding: 24px; color: var(--muted); position: relative; z-index: 1; }
+  .empty a { color: var(--fg); }
 
   /* ---------- responsive ---------- */
-  @media (max-width: 679px) {
-    .shape-wide .hero { flex-direction: column; }
-    .shape-wide .stage { width: 100%; height: auto; aspect-ratio: 16 / 9; min-height: 200px; }
+  @media (min-width: 700px) { :root { --cover: 168px; } h1 { font-size: 30px; } }
+  @media (max-width: 500px) {
+    :root { --cover: 112px; }
+    .hero { gap: 14px; padding: 12px 12px 14px; }
+    h1 { font-size: 20px; -webkit-line-clamp: 1; }
+    .sub { font-size: 13px; }
+    .now { display: none; }
+    .time { display: none; }
+    .sep { display: none; }
+    .bottom { justify-content: flex-end; gap: 0; }
+    .ctl, .tog { width: 32px; height: 32px; }
+    .play { width: 44px; height: 44px; margin-left: 4px; }
   }
-  @media (max-width: 459px) {
-    .shape-square .hero { flex-direction: column; align-items: center; }
-    .shape-square .info { width: 100%; }
-    h1 { font-size: 21px; }
-    .vol { display: none; }
+  @media (max-width: 360px) { :root { --cover: 88px; } .tog { display: none; } }
+  /* compact: like Spotify's 152px-tall embed, header only */
+  @media (max-height: 250px) {
+    .list, .notice { display: none; }
+    .hero { flex: 1; }
+    :root { --cover: clamp(72px, calc(100vh - 34px), 152px); }
   }
 </style>
 </head>
 <body>
-<div id="app" class="shape-wide">
+<div id="app">
+  <div class="yt-layer" aria-hidden="true"><div id="yt"></div></div>
+  <button class="vclose" id="vclose" title="Hide video"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+
   <header class="hero" id="hero">
-    <div class="stage">
-      <div id="yt"></div>
-      <button class="cover" id="cover" aria-label="Play playlist">
-        <div class="art" id="art"></div>
-        <span class="big-play"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span>
-      </button>
-    </div>
-    <div class="info">
-      <div class="eyebrow">Playlist</div>
-      <h1 id="title"></h1>
-      <div class="sub" id="sub"></div>
-      <div class="now" id="now"></div>
-      <div class="controls">
-        <button class="ic" id="shuffle" title="Shuffle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
-        <button class="ic" id="prev" title="Previous"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
-        <button class="play" id="play" title="Play"><svg id="playIcon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></button>
-        <button class="ic" id="next" title="Next"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
-        <button class="ic" id="repeat" title="Repeat"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><span class="one" id="repeatOne" hidden>1</span></button>
-        <div class="vol">
-          <button class="ic" id="mute" title="Mute"><svg id="volIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></button>
-          <input type="range" id="volume" min="0" max="100" value="80" aria-label="Volume">
+    <div class="cover"><img id="coverImg" alt=""></div>
+    <div class="meta">
+      <div class="top">
+        <div class="titles">
+          <h1 id="title"></h1>
+          <div class="sub" id="sub"></div>
+          <div class="now" id="now"></div>
+        </div>
+        <div class="icons">
+          <button class="mini" id="vopen" title="Show video (e.g. to skip an ad)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg></button>
+          <a class="mini" id="openLink" target="_blank" rel="noopener" title="Open in YouTube Music"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg></a>
         </div>
       </div>
-      <div class="progress"><span id="cur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek"><span id="dur">0:00</span></div>
+      <div class="bottom">
+        <span class="time" id="time">0 songs</span>
+        <button class="tog" id="shuffle" title="Shuffle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6A4 4 0 0 1 16.1 6H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9a4 4 0 0 1-3.2-1.6l-.6-.9"/><path d="m18 14 4 4-4 4"/></svg></button>
+        <button class="ctl" id="prev" title="Previous"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4.5" width="2.6" height="15" rx="1.1"/><path d="M19.2 5.3v13.4a1 1 0 0 1-1.5.86L8.6 13a1.1 1.1 0 0 1 0-1.9l9.1-6.6a1 1 0 0 1 1.5.8z"/></svg></button>
+        <button class="ctl" id="next" title="Next"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="17.4" y="4.5" width="2.6" height="15" rx="1.1"/><path d="M4.8 5.3v13.4a1 1 0 0 0 1.5.86L15.4 13a1.1 1.1 0 0 0 0-1.9L6.3 4.5a1 1 0 0 0-1.5.8z"/></svg></button>
+        <button class="tog" id="repeat" title="Repeat"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg><span class="badge" id="repeatOne" hidden>1</span></button>
+        <button class="play" id="play" title="Play"><svg id="playIcon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"></svg></button>
+      </div>
     </div>
+    <div class="seek" id="seek" title="Seek"><div class="fill" id="fill"></div></div>
   </header>
   <div class="notice" id="notice" hidden></div>
   <ol class="list" id="list"></ol>
@@ -159,15 +188,13 @@
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
-  const ICON_PLAY = '<path d="M8 5.5v13l11-6.5z"/>';
-  const ICON_PAUSE = '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>';
+  const ICON_PLAY = '<path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.2-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z"/>';
+  const ICON_PAUSE = '<rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/>';
+  const DEFAULT_COVER = new URL('assets/cover-default.jpg', location.href).href;
 
-  let PL = null;          // decoded playlist
-  let order = [];         // play order (indices into PL.tracks)
-  let pos = 0;            // position in `order`
-  let player = null, ready = false, started = false, playing = false;
-  let repeat = 'all';     // 'off' | 'all' | 'one'
-  let shuffle = false, seeking = false, errorsInRow = 0, pendingPlay = false;
+  let PL = null, order = [], pos = 0;
+  let player = null, ready = false, started = false, playing = false, pendingPlay = false;
+  let repeat = 'all', shuffle = false, seeking = false, errorsInRow = 0;
 
   const cur = () => order[pos];
   const thumb = (id, q) => 'https://i.ytimg.com/vi/' + encodeURIComponent(id) + '/' + (q || 'mqdefault') + '.jpg';
@@ -175,53 +202,50 @@
   const safeUrl = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } };
 
   // ---------- colours ----------
-  function hexToRgb(h) { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
-  function mix(a, b, t) { return 'rgb(' + a.map((v, i) => Math.round(v * (1 - t) + b[i] * t)).join(',') + ')'; }
-  function lum([r, g, b]) { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); }
+  function hexToRgb(h) { h = String(h).replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16); if (isNaN(n)) throw 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+  const mixRgb = (a, b, t) => a.map((v, i) => Math.round(v * (1 - t) + b[i] * t));
+  const css = c => 'rgb(' + c.join(',') + ')';
+  function lum(c) { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); }
   function applyTheme() {
     const s = document.documentElement.style;
-    let acc; try { acc = hexToRgb(PL.accent); } catch (e) { acc = [229, 72, 77]; }
-    s.setProperty('--accent', 'rgb(' + acc.join(',') + ')');
-    s.setProperty('--on-accent', lum(acc) > .45 ? '#000' : '#fff');
-    s.setProperty('--radius', (PL.radius | 0) + 'px');
-    if (PL.theme === 'light') {
-      s.setProperty('--top', mix(acc, [255, 255, 255], .72));
-      s.setProperty('--bottom', '#fafafa');
-      s.setProperty('--fg', '#111');
-      s.setProperty('--muted', 'rgba(0,0,0,.58)');
-      s.setProperty('--line', 'rgba(0,0,0,.1)');
-      s.setProperty('--hover', 'rgba(0,0,0,.05)');
-    } else {
-      s.setProperty('--top', mix(acc, [0, 0, 0], .55));
-      s.setProperty('--bottom', '#121212');
+    let acc; try { acc = hexToRgb(PL.accent); } catch (e) { acc = [138, 109, 43]; }
+    const light = lum(acc) > 0.5;                 // pale colours get a light card with dark text
+    const hero = light ? acc : mixRgb(acc, [0, 0, 0], .18);
+    const heroHi = light ? mixRgb(acc, [255, 255, 255], .25) : mixRgb(acc, [255, 255, 255], .06);
+    const list = light ? mixRgb(acc, [0, 0, 0], .07) : mixRgb(acc, [0, 0, 0], .36);
+    s.setProperty('--hero', css(hero)); s.setProperty('--hero-hi', css(heroHi)); s.setProperty('--list', css(list));
+    if (light) {
+      s.setProperty('--fg', '#141414'); s.setProperty('--muted', 'rgba(0,0,0,.62)');
+      s.setProperty('--faint', 'rgba(0,0,0,.1)'); s.setProperty('--hover', 'rgba(0,0,0,.06)');
+      s.setProperty('--play-bg', '#141414'); s.setProperty('--play-fg', '#fff');
     }
-    // Match the host page's colour scheme so the browser keeps the iframe transparent (no white corners).
+    s.setProperty('--radius', (PL.radius | 0) + 'px');
+    // Corners: Notion puts a white background behind every embed, so paint the corners in Notion's page colour.
     const cs = PL.page === 'dark' ? 'dark' : PL.page === 'light' ? 'light' : 'light dark';
     document.querySelector('meta[name=color-scheme]').content = cs;
-    document.documentElement.style.colorScheme = cs;
-    document.body.style.colorScheme = cs;
-    // Notion puts a white background behind every embed, so for Notion pages we paint the corners
-    // in Notion's own page colour instead of leaving them transparent.
     const fill = PL.page === 'dark' ? '#191919' : PL.page === 'light' ? '#ffffff' : 'transparent';
-    document.documentElement.style.setProperty('background', fill, 'important');
-    document.body.style.setProperty('background', fill, 'important');
-    $('app').className = 'shape-' + (PL.shape === 'square' ? 'square' : 'wide') + (PL.thumbs ? '' : ' no-thumbs');
+    [document.documentElement, document.body].forEach(el => { el.style.colorScheme = cs; el.style.setProperty('background', fill, 'important'); });
+    $('app').classList.toggle('no-thumbs', !PL.thumbs);
   }
 
   // ---------- rendering ----------
   function renderHeader() {
     $('title').textContent = PL.title || 'Playlist';
     document.title = PL.title || 'Playlist';
-    const total = PL.tracks.reduce((a, t) => a + (t.duration || 0), 0);
-    const n = PL.tracks.length;
-    $('sub').textContent = [PL.subtitle, n + (n === 1 ? ' song' : ' songs'), total ? fmt(total).replace(/^(\d+):(\d\d):\d\d$/, '$1 hr $2 min').replace(/^(\d+):\d\d$/, '$1 min') : ''].filter(Boolean).join(' • ');
-    const art = $('art');
-    art.innerHTML = '';
-    const cover = safeUrl(PL.cover);
-    const add = src => { const i = document.createElement('img'); i.src = src; i.alt = ''; i.onerror = () => { i.style.visibility = 'hidden'; }; art.appendChild(i); };
-    if (cover) { art.className = 'art'; add(cover); }
-    else if (PL.tracks.length >= 4) { art.className = 'art mosaic'; PL.tracks.slice(0, 4).forEach(t => add(thumb(t.id))); }
-    else if (PL.tracks.length) { art.className = 'art'; add(thumb(PL.tracks[0].id, 'hqdefault')); }
+    $('sub').textContent = PL.subtitle || '';
+    $('sub').hidden = !PL.subtitle;
+    const img = $('coverImg');
+    img.onerror = () => { img.onerror = null; img.src = DEFAULT_COVER; };
+    img.src = safeUrl(PL.cover) || DEFAULT_COVER;
+    renderTime();
+  }
+  function totalLabel() {
+    const n = PL.tracks.length, total = PL.tracks.reduce((a, t) => a + (t.duration || 0), 0);
+    const mins = Math.round(total / 60);
+    return n + (n === 1 ? ' song' : ' songs') + (total ? ' · ' + (mins >= 60 ? Math.floor(mins / 60) + ' hr ' + (mins % 60) + ' min' : mins + ' min') : '');
+  }
+  function renderTime(c, d) {
+    $('time').textContent = started && d ? fmt(c) + ' / ' + fmt(d) : totalLabel();
   }
   function renderList() {
     const ol = $('list');
@@ -229,10 +253,10 @@
     PL.tracks.forEach((t, i) => {
       const li = document.createElement('li');
       li.className = 'row'; li.dataset.i = i;
-      li.innerHTML = '<div class="n"><span class="num"></span><span class="eq"><i></i><i></i><i></i></span></div><img alt="" loading="lazy"><div class="t"><div></div><div class="a"></div></div><div class="d"></div>';
+      li.innerHTML = '<div class="n"><span class="num"></span><span class="eq"><i></i><i></i><i></i></span></div><img alt="" loading="lazy"><div class="t"><div class="ti"></div><div class="a"></div></div><div class="d"></div>';
       li.querySelector('.num').textContent = i + 1;
       const im = li.querySelector('img'); im.onerror = () => { im.style.visibility = 'hidden'; }; im.src = thumb(t.id, 'default');
-      li.querySelector('.t div').textContent = t.title || 'Untitled';
+      li.querySelector('.ti').textContent = t.title || 'Untitled';
       li.querySelector('.a').textContent = t.artist || '';
       li.querySelector('.d').textContent = t.duration ? fmt(t.duration) : '';
       li.addEventListener('click', () => playTrack(i));
@@ -243,22 +267,19 @@
     const t = PL.tracks[cur()];
     const el = $('now');
     el.innerHTML = '';
+    $('openLink').href = 'https://music.youtube.com/watch?v=' + encodeURIComponent(t ? t.id : '');
     if (!t || !started) return;
-    const b = document.createElement('b'); b.textContent = t.title;
-    el.appendChild(b);
-    if (t.artist) el.appendChild(document.createTextNode(' — ' + t.artist));
-    const a = document.createElement('a');
-    a.href = 'https://music.youtube.com/watch?v=' + encodeURIComponent(t.id);
-    a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open in YT Music ↗';
-    el.appendChild(a);
+    el.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="flex:none"><path d="M9 18V5l12-2v13" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><b></b><span></span>';
+    el.querySelector('b').textContent = t.title;
+    el.querySelector('span').textContent = t.artist ? '· ' + t.artist : '';
   }
   function markActive() {
     document.querySelectorAll('.row.active').forEach(r => r.classList.remove('active'));
     const row = document.querySelector('.row[data-i="' + cur() + '"]');
     if (row && started) {
       row.classList.add('active');
-      const ol = $('list'), top = row.offsetTop - ol.offsetTop;
-      if (top < ol.scrollTop || top + row.offsetHeight > ol.scrollTop + ol.clientHeight) ol.scrollTo({ top: top - 8, behavior: 'smooth' });
+      const ol = $('list'), top = row.offsetTop;
+      if (top < ol.scrollTop || top + row.offsetHeight > ol.scrollTop + ol.clientHeight) ol.scrollTo({ top: top - 10, behavior: 'smooth' });
     }
     renderNow();
   }
@@ -268,17 +289,16 @@
     $('play').title = p ? 'Pause' : 'Play';
     $('app').classList.toggle('playing', p);
   }
-  function setRange(el, frac) { el.style.setProperty('--pct', (Math.max(0, Math.min(1, frac)) * 100) + '%'); }
 
   // ---------- order / navigation ----------
-  function buildOrder(keepCurrent) {
+  function buildOrder(keep) {
     const idx = PL.tracks.map((_, i) => i);
     if (shuffle) {
       for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
-      if (keepCurrent != null) { idx.splice(idx.indexOf(keepCurrent), 1); idx.unshift(keepCurrent); }
+      if (keep != null) { idx.splice(idx.indexOf(keep), 1); idx.unshift(keep); }
     }
     order = idx;
-    pos = keepCurrent != null ? order.indexOf(keepCurrent) : 0;
+    pos = keep != null ? order.indexOf(keep) : 0;
   }
   function load(play) {
     const t = PL.tracks[cur()];
@@ -287,11 +307,8 @@
     if (!ready) { pendingPlay = play; return; }
     if (play) player.loadVideoById(t.id); else player.cueVideoById(t.id);
   }
-  function playTrack(i) {
-    begin();
-    pos = order.indexOf(i);
-    load(true);
-  }
+  function begin() { started = true; }
+  function playTrack(i) { begin(); pos = order.indexOf(i); load(true); }
   function next(auto) {
     if (auto && repeat === 'one') { player.seekTo(0, true); player.playVideo(); return; }
     if (pos + 1 < order.length) { pos++; load(true); return; }
@@ -302,9 +319,6 @@
     if (ready && player.getCurrentTime && player.getCurrentTime() > 3) { player.seekTo(0, true); return; }
     pos = pos > 0 ? pos - 1 : (repeat === 'all' ? order.length - 1 : 0);
     load(true);
-  }
-  function begin() {
-    if (!started) { started = true; $('cover').classList.add('hidden'); }
   }
   function toggle() {
     begin();
@@ -324,7 +338,6 @@
         events: {
           onReady() {
             ready = true;
-            player.setVolume(+$('volume').value);
             if (pendingPlay) { pendingPlay = false; player.playVideo(); }
             setInterval(tick, 400);
           },
@@ -345,7 +358,7 @@
     };
     const s = document.createElement('script');
     s.src = 'https://www.youtube.com/iframe_api';
-    s.onerror = () => showNotice('Could not load the YouTube player. Check your connection or content blocker.');
+    s.onerror = () => showNotice('Couldn’t load the YouTube player. Check your connection or content blocker.');
     document.head.appendChild(s);
   }
   function fillDuration() {
@@ -359,62 +372,62 @@
   function tick() {
     if (!ready || seeking || !player.getDuration) return;
     const d = player.getDuration() || 0, c = player.getCurrentTime() || 0;
-    $('cur').textContent = fmt(c);
-    $('dur').textContent = fmt(d);
-    const seek = $('seek');
-    seek.value = d ? Math.round(c / d * 1000) : 0;
-    setRange(seek, d ? c / d : 0);
+    $('fill').style.width = (d ? c / d * 100 : 0) + '%';
+    renderTime(c, d);
   }
   function showNotice(msg) { const n = $('notice'); n.textContent = msg; n.hidden = false; }
 
   // ---------- controls ----------
   function wire() {
-    $('cover').addEventListener('click', toggle);
     $('play').addEventListener('click', toggle);
     $('next').addEventListener('click', () => { begin(); next(false); });
     $('prev').addEventListener('click', () => { begin(); prev(); });
     $('shuffle').addEventListener('click', () => {
       shuffle = !shuffle; $('shuffle').classList.toggle('on', shuffle);
+      $('shuffle').title = shuffle ? 'Shuffle: on' : 'Shuffle';
       buildOrder(cur());
     });
     $('repeat').addEventListener('click', () => {
       repeat = repeat === 'off' ? 'all' : repeat === 'all' ? 'one' : 'off';
-      $('repeat').classList.toggle('on', repeat !== 'off');
-      $('repeatOne').hidden = repeat !== 'one';
-      $('repeat').title = 'Repeat: ' + repeat;
+      syncRepeat();
     });
-    const seek = $('seek');
-    seek.addEventListener('input', () => {
-      seeking = true; setRange(seek, seek.value / 1000);
-      if (ready) $('cur').textContent = fmt(player.getDuration() * seek.value / 1000);
+    $('vopen').addEventListener('click', () => $('app').classList.add('video-on'));
+    $('vclose').addEventListener('click', () => $('app').classList.remove('video-on'));
+
+    // seek bar (click or drag)
+    const bar = $('seek');
+    const frac = e => { const r = bar.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
+    bar.addEventListener('pointerdown', e => {
+      if (!ready || !player.getDuration()) return;
+      seeking = true; bar.setPointerCapture(e.pointerId);
+      const move = ev => { const f = frac(ev); $('fill').style.width = f * 100 + '%'; renderTime(f * player.getDuration(), player.getDuration()); };
+      move(e);
+      const up = ev => { player.seekTo(frac(ev) * player.getDuration(), true); seeking = false; bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); };
+      bar.addEventListener('pointermove', move);
+      bar.addEventListener('pointerup', up);
     });
-    seek.addEventListener('change', () => {
-      if (ready) player.seekTo(player.getDuration() * seek.value / 1000, true);
-      seeking = false;
-    });
-    const vol = $('volume');
-    let lastVol = 80;
-    const setVol = v => { vol.value = v; setRange(vol, v / 100); if (ready) { player.setVolume(v); v ? player.unMute() : player.mute(); } };
-    vol.addEventListener('input', () => { setVol(+vol.value); if (+vol.value) lastVol = +vol.value; });
-    $('mute').addEventListener('click', () => setVol(+vol.value ? 0 : lastVol));
-    setRange(vol, .8);
     document.addEventListener('keydown', e => {
-      if (e.target.tagName === 'INPUT') return;
       if (e.code === 'Space') { e.preventDefault(); toggle(); }
       else if (e.code === 'ArrowRight' && e.shiftKey) { begin(); next(false); }
       else if (e.code === 'ArrowLeft' && e.shiftKey) { begin(); prev(); }
     });
   }
+  function syncRepeat() {
+    $('repeat').classList.toggle('on', repeat !== 'off');
+    $('repeatOne').hidden = repeat !== 'one';
+    $('repeat').title = repeat === 'off' ? 'Repeat' : repeat === 'all' ? 'Repeat: playlist' : 'Repeat: this song';
+  }
 
   function showEmpty(msg) {
     const builder = new URL('index.html', location.href).href;
-    document.getElementById('app').innerHTML = '<div class="empty"><p></p><p><a target="_blank" rel="noopener">Open the playlist builder</a></p></div>';
+    $('app').innerHTML = '<div class="empty"><p></p><p><a target="_blank" rel="noopener">Open the playlist builder</a></p></div>';
     document.querySelector('.empty p').textContent = msg;
     document.querySelector('.empty a').href = builder;
   }
 
   // ---------- boot ----------
   async function boot() {
+    $('playIcon').innerHTML = ICON_PLAY;
     const payload = PLCodec.payloadFromUrl(location.href);
     if (!payload) { PL = Object.assign({}, PLCodec.DEFAULTS); applyTheme(); return showEmpty('No playlist in this link yet.'); }
     try { PL = await PLCodec.decode(payload); }
@@ -423,10 +436,11 @@
     if (!PL.tracks.length) return showEmpty('This playlist is empty.');
     shuffle = PL.shuffle; repeat = PL.loop ? 'all' : 'off';
     $('shuffle').classList.toggle('on', shuffle);
-    $('repeat').classList.toggle('on', repeat !== 'off');
+    syncRepeat();
     buildOrder();
     renderHeader();
     renderList();
+    renderNow();
     wire();
     initPlayer();
   }

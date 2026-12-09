@@ -26,7 +26,7 @@ The free quota covers about **100 song searches a day**. Pasting a song's link u
 1. **Import.** Click **Copy prompt** and open a new Claude chat. Paste the prompt, attach screenshots of your playlist and send. Claude replies with one song per line (`Song title — Artist`). Paste that list into the builder and click **Add these songs**.
 2. **Check matches.** Each song is matched automatically, preferring YouTube Music's official "Artist - Topic" uploads. Songs marked orange are worth a look. Click **Change** to pick another result, search again, or paste a link.
 3. **Add more songs** by name and artist, or by pasting a YouTube / YT Music link.
-4. **Customize** the title, subtitle, cover, theme, accent colour, player shape, corner radius, thumbnails, loop and shuffle. The live preview updates as you go.
+4. **Customize** the title, subtitle, cover image, card colour, corner radius, corners, song thumbnails, loop and shuffle. The live preview updates as you go.
 5. **Publish** and copy the embed link.
 
 The import step uses your normal Claude chat (Free or Pro), so it costs nothing extra.
@@ -40,7 +40,9 @@ To change a published playlist, open **Edit a playlist you already published** i
 ## Good to know
 
 - **Ads.** Playback goes through YouTube's official embedded player, so YouTube decides whether an ad plays. This tool doesn't block ads, because that breaks YouTube's API terms. For no ads, be signed in to **YouTube Premium** in the same browser and don't block youtube.com cookies.
-- **The video stays visible.** YouTube requires the embedded player to be visible and at least 200×200px, so the "artwork" area *is* the player. It shows a cover until you press play, then the video.
+- **Hidden video.** The YouTube player sits behind the card, and you control everything with the widget's buttons. YouTube's embed rules say the player should stay visible, so YouTube could limit playback in the widget someday. If an ad plays, click the **screen icon** at the top right to show the video so you can skip it, then click **×** to hide it again.
+- **Cover image.** Paste an image link in **Customize → Cover image**, for example from Pinterest via right-click → *Copy image address*. Leave it empty to get the grey music-note cover.
+- **Compact mode.** Make the Notion embed about 152px tall to show only the header, like Spotify's small embed.
 - **Unplayable songs.** Some uploads block embedding. The builder filters them out of searches and flags any that slip through. The widget skips them.
 - **Link length.** Each song adds about 60–70 characters to the link. For playlists of 100+ songs, the data automatically moves after the `#` in the link.
 - **Corners.** Notion puts a white background behind every embed. In **Customize → Corners**, pick **Notion dark** or **Notion light** to match your Notion theme, and the corners are painted in Notion's page colour. **Transparent** is for websites that don't add a background.
@@ -50,6 +52,7 @@ To change a published playlist, open **Edit a playlist you already published** i
 
 ```
 index.html      builder page
+assets/         default cover image
 widget.html     the embeddable player
 css/builder.css builder styles
 js/builder.js   builder logic (list import, YouTube Data API matching, editor, publish)
